@@ -1,6 +1,9 @@
 #!/bin/bash
 # Convenience script to run the Pinyin subtitle converter
-# Usage: ./run_convert.sh <input.mp4> [output.mp4]
+# Usage: ./run_convert.sh <input.mp4> [output.mp4] [--no-dutch]
+#
+# Options:
+#   --no-dutch    Skip Dutch translations (faster, Pinyin only)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV_DIR="$SCRIPT_DIR/venv"

@@ -1,36 +1,40 @@
 # Pinyin Subtitles Converter
 
-A tool to convert Mandarin Chinese subtitles embedded in MP4 video files to Pinyin (romanized Chinese with tone marks).
+A tool to convert Mandarin Chinese subtitles embedded in MP4 video files to Pinyin (romanized Chinese with tone marks) with word-by-word Dutch translations in color.
 
 ## What This Repository Does
 
-This tool solves a common problem for Chinese language learners: watching videos with Chinese subtitles can be challenging if you can't read Chinese characters yet. This converter:
+This tool is designed for Dutch speakers learning Mandarin Chinese. It:
 
 1. **Extracts** embedded Chinese subtitles from MP4 video files
-2. **Converts** the Chinese characters to Pinyin with proper tone marks (e.g., `你好` → `nǐ hǎo`)
-3. **Creates** a new MP4 file with the Pinyin subtitles embedded
-
-The original video and audio quality is preserved - only the subtitle track is replaced.
+2. **Segments** Chinese text into individual words
+3. **Converts** the Chinese characters to Pinyin with proper tone marks
+4. **Translates** each word individually to Dutch
+5. **Creates** a new MP4 file with colored subtitles burned in:
+   - **Pinyin** in **white** (bottom)
+   - **Dutch translations** in **light blue/cyan** (above Pinyin)
 
 ## Example
 
 **Before (Chinese characters):**
 ```
 他像绵羊被人牵去宰杀
-他一直不开口
 ```
 
-**After (Pinyin with tone marks):**
+**After (Pinyin with Dutch translations):**
 ```
-tā xiàng mián yáng bèi rén qiān qù zǎi shā
-tā yī zhí bù kāi kǒu
+tā xiàng miányáng bèi rén qiān qù zǎishā     ← White
+Hij afbeelding schaap dekbed mensen...        ← Light Blue
 ```
+
+Each word is translated individually, making it easier to learn vocabulary while watching videos.
 
 ## Requirements
 
 ### System Requirements
 - **Python 3.6+** - For running the conversion script
 - **ffmpeg** - For extracting and embedding subtitles in video files
+- **Internet connection** - For Dutch translations (uses Google Translate)
 
 ### Installing ffmpeg
 
@@ -71,11 +75,14 @@ Download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to your PAT
 Use the convenience shell script:
 
 ```bash
-# Convert a video - output will be named <input>_pinyin.mp4
+# Convert with Pinyin + Dutch translations (default)
 ./run_convert.sh your_video.mp4
 
 # Specify a custom output filename
 ./run_convert.sh your_video.mp4 my_output.mp4
+
+# Pinyin only (no Dutch translations - faster)
+./run_convert.sh your_video.mp4 --no-dutch
 ```
 
 ### Using Python Directly
@@ -84,57 +91,81 @@ Use the convenience shell script:
 # Activate the virtual environment
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 
-# Run the converter
+# Run with Dutch translations (default)
 python convert_to_pinyin.py your_video.mp4
 
-# Or with custom output name
+# Run without Dutch translations (faster)
+python convert_to_pinyin.py your_video.mp4 --no-dutch
+
+# Custom output name
 python convert_to_pinyin.py your_video.mp4 output.mp4
 ```
 
-### Command Line Help
+### Command Line Options
 
-```bash
-./venv/bin/python convert_to_pinyin.py --help
-```
+| Option | Description |
+|--------|-------------|
+| `<input.mp4>` | Input video file with Chinese subtitles (required) |
+| `[output.mp4]` | Output filename (optional, defaults to `<input>_pinyin_dutch.mp4`) |
+| `--no-dutch` | Skip Dutch translations, output Pinyin only (faster) |
 
 ## How It Works
 
 ```
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   Input MP4     │     │   Extract SRT   │     │  Convert to     │
-│  with Chinese   │ ──► │   Subtitles     │ ──► │    Pinyin       │
-│   Subtitles     │     │   (ffmpeg)      │     │  (pypinyin)     │
+│   Input MP4     │     │   Extract SRT   │     │  Segment into   │
+│  with Chinese   │ ──► │   Subtitles     │ ──► │     Words       │
+│   Subtitles     │     │   (ffmpeg)      │     │    (jieba)      │
 └─────────────────┘     └─────────────────┘     └─────────────────┘
                                                         │
                                                         ▼
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   Output MP4    │     │  Embed Pinyin   │     │  Pinyin SRT     │
-│  with Pinyin    │ ◄── │   Subtitles     │ ◄── │   Subtitles     │
-│   Subtitles     │     │   (ffmpeg)      │     │                 │
+│  Convert to     │     │  Translate to   │     │  Word-by-word   │
+│    Pinyin       │ ◄── │     Dutch       │ ◄── │   Processing    │
+│  (pypinyin)     │     │(Google Translate)│    │                 │
 └─────────────────┘     └─────────────────┘     └─────────────────┘
+        │
+        ▼
+┌─────────────────┐     ┌─────────────────┐
+│   Output MP4    │     │  Embed Pinyin   │
+│  with Pinyin +  │ ◄── │  + Dutch Subs   │
+│ Dutch Subtitles │     │   (ffmpeg)      │
+└─────────────────┘     └─────────────────┘
 ```
 
 1. **Extraction**: Uses ffmpeg to extract the embedded subtitle stream from the MP4 file into SRT format
-2. **Conversion**: Uses the `pypinyin` library to convert each Chinese character to its Pinyin representation with tone marks
-3. **Embedding**: Uses ffmpeg to create a new MP4 file with the Pinyin subtitles, copying the video and audio streams without re-encoding
+2. **Segmentation**: Uses `jieba` library to segment Chinese sentences into individual words
+3. **Pinyin Conversion**: Uses `pypinyin` library to convert each Chinese word to Pinyin with tone marks
+4. **Translation**: Uses Google Translate (via `deep-translator`) to translate each word to Dutch
+5. **Caching**: Translations are cached locally to avoid repeated API calls
+6. **Embedding**: Uses ffmpeg to create a new MP4 file with the new subtitles
+
+## Translation Cache
+
+The script caches translations in `translation_cache.json` to:
+- Speed up processing of videos with repeated vocabulary
+- Reduce API calls to Google Translate
+- Allow offline processing of previously translated words
 
 ## Project Structure
 
 ```
 pinyin_subtitles/
-├── convert_to_pinyin.py   # Main Python conversion script
-├── run_convert.sh         # Convenience shell script wrapper
-├── requirements.txt       # Python dependencies (pypinyin)
-├── README.md              # This documentation file
-├── venv/                  # Python virtual environment (auto-created)
-└── *.mp4                  # Your video files
+├── convert_to_pinyin.py     # Main Python conversion script
+├── run_convert.sh           # Convenience shell script wrapper
+├── requirements.txt         # Python dependencies
+├── README.md                # This documentation file
+├── translation_cache.json   # Cached Dutch translations (auto-created)
+├── venv/                    # Python virtual environment (auto-created)
+└── *.mp4                    # Your video files
 ```
 
 ## Supported Formats
 
 - **Input**: MP4 files with embedded subtitle streams (mov_text/tx3g format)
-- **Output**: MP4 files with Pinyin subtitles in the same format
+- **Output**: MP4 files with Pinyin + Dutch subtitles in the same format
 - **Subtitle Languages**: Mandarin Chinese (simplified and traditional characters)
+- **Translation Target**: Dutch (Nederlands)
 
 ## Troubleshooting
 
@@ -161,9 +192,16 @@ python3 -m venv venv
 ./venv/bin/pip install -r requirements.txt
 ```
 
+### Translation errors
+- Check your internet connection
+- Google Translate may rate-limit requests; the script includes delays to mitigate this
+- Use `--no-dutch` flag to skip translations if issues persist
+
 ## Dependencies
 
 - **[pypinyin](https://github.com/mozillazg/python-pinyin)** - Python library for converting Chinese characters to Pinyin
+- **[jieba](https://github.com/fxsjy/jieba)** - Chinese text segmentation library
+- **[deep-translator](https://github.com/nidhaloff/deep-translator)** - Translation library using Google Translate
 - **[ffmpeg](https://ffmpeg.org/)** - Multimedia framework for handling video/audio/subtitle streams
 
 ## License
